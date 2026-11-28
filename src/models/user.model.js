@@ -20,6 +20,15 @@ const userSchema = new mongoose.Schema(
       required: true,
       minlength: 6,
     },
+    isGuest: {
+      type: Boolean,
+      default: false,
+    },
+    deviceId: {
+      type: String,
+      default: null,
+      index: true,
+    },
   },
   {
     timestamps: true,

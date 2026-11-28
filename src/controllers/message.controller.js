@@ -19,6 +19,19 @@ const askQuestion = async (req, res, next) => {
     const chat = await Chat.findOne({ _id: chatId, userId: req.user._id });
     if (!chat) return next(new ApiError(404, "Chat not found"));
 
+    // Guest rate limit: Guests can ask at most 2 questions
+    if (req.user.isGuest) {
+      const userQuestionsCount = await Message.countDocuments({ chatId, role: "user" });
+      if (userQuestionsCount >= 2) {
+        return next(
+          new ApiError(
+            403,
+            "Demo limit reached: Guests are limited to 2 questions. Please sign in or create a free account to continue chatting!"
+          )
+        );
+      }
+    }
+
     // 1. Embed the question
     const questionEmbedding = await getEmbedding(question);
 

@@ -1,8 +1,9 @@
 const ApiError = require("../utils/ApiError");
 
 const errorHandler = (err, req, res, next) => {
-  // If it's our custom ApiError, use its values
-  // Otherwise treat as unknown 500
+  if (!(err instanceof ApiError)) {
+    console.error("Unhandled server error:", err);
+  }
   const statusCode = err instanceof ApiError ? err.statusCode : 500;
   const message = err instanceof ApiError ? err.message : "Internal Server Error";
   const errors = err instanceof ApiError ? err.errors : [];
@@ -12,8 +13,7 @@ const errorHandler = (err, req, res, next) => {
     statusCode,
     message,
     errors,
-    // Only expose stack in development
-    ...(process.env.NODE_ENV === "development" && { stack: err.stack }),
+    stack: err.stack,
   });
 };
 

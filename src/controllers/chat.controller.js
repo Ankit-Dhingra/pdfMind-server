@@ -15,6 +15,22 @@ const uploadPDF = async (req, res, next) => {
       return next(new ApiError(400, "PDF file is required"));
     }
 
+    // Guest rate limit: Guests can upload at most 1 PDF
+    if (req.user.isGuest) {
+      const existingChatsCount = await Chat.countDocuments({ userId: req.user._id });
+      if (existingChatsCount >= 1) {
+        if (fs.existsSync(req.file.path)) {
+          try { fs.unlinkSync(req.file.path); } catch (_) {}
+        }
+        return next(
+          new ApiError(
+            403,
+            "Demo limit reached: Guests can upload 1 PDF. Please sign up or log in to upload unlimited documents!"
+          )
+        );
+      }
+    }
+
     const userId = req.user._id.toString();
     const chatId = uuidv4(); // unique chat id for Pinecone namespace/filter
 
