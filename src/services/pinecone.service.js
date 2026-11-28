@@ -30,12 +30,16 @@ const querySimilar = async (embedding, chatId, topK = 5) => {
     includeMetadata: true,
   });
 
-  return result.matches;
+  return result.matches || [];
 };
 
 const deleteByChat = async (chatId) => {
-  const index = await getPineconeIndex();
-  await index.deleteMany({ chatId: { $eq: chatId } });
+  try {
+    const index = await getPineconeIndex();
+    await index.deleteMany({ filter: { chatId: { $eq: chatId } } });
+  } catch (err) {
+    console.warn("Pinecone deleteByChat warning:", err.message);
+  }
 };
 
 module.exports = { upsertVectors, querySimilar, deleteByChat };

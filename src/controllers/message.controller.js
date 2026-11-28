@@ -25,10 +25,6 @@ const askQuestion = async (req, res, next) => {
     // 2. Query Pinecone — strict filter by chatId
     const similarChunks = await querySimilar(questionEmbedding, chatId, 5);
 
-    if (!similarChunks.length) {
-      return next(new ApiError(404, "No relevant context found in document"));
-    }
-
     // 3. Fetch last 6 messages for memory
     const chatHistory = await Message.find({ chatId })
       .sort({ createdAt: -1 })
@@ -38,7 +34,7 @@ const askQuestion = async (req, res, next) => {
 
     // 4. Build prompt
     const { systemPrompt, historyMessages, userPrompt } = buildPrompt(
-      similarChunks,
+      similarChunks || [],
       question,
       chatHistory,
     );
@@ -62,21 +58,39 @@ const askQuestion = async (req, res, next) => {
     chatStream(
       messages,
       (chunk) => {
-        res.write(`data: ${JSON.stringify({ chunk })}\n\n`);
+        if (!res.writableEnded) {
+          res.write(`data: ${JSON.stringify({ chunk })}\n\n`);
+        }
       },
       async (fullResponse) => {
-        // Save complete assistant message to DB
-        await Message.create({
-          chatId,
-          role: "assistant",
-          content: fullResponse,
-        });
+        try {
+          // Save complete assistant message to DB
+          await Message.create({
+            chatId,
+            role: "assistant",
+            content: fullResponse,
+          });
+        } catch (saveErr) {
+          console.error("Failed to save assistant message:", saveErr);
+        }
 
-        // Signal stream end
+        if (!res.writableEnded) {
+          // Signal stream end
+          res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+          res.end();
+        }
+      },
+    ).catch((err) => {
+      console.error("chatStream error:", err);
+      if (!res.headersSent) {
+        return next(new ApiError(500, "Failed to stream answer"));
+      }
+      if (!res.writableEnded) {
+        res.write(`data: ${JSON.stringify({ chunk: "\n\n[Error generating response. Please try again.]" })}\n\n`);
         res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
         res.end();
-      },
-    );
+      }
+    });
   } catch (error) {
     next(error);
   }

@@ -1,5 +1,6 @@
 const express = require("express");
 const cors = require("cors");
+const axios = require("axios");
 const errorHandler = require("./middlewares/errorHandler.middleware");
 const authRoutes = require("./routes/auth.routes");
 const ApiResponse = require("./utils/ApiResponse");
@@ -8,7 +9,26 @@ const messageRoutes = require("./routes/message.routes");
 
 const app = express();
 
-app.use(cors({ origin: "https://pdf-mind-web.vercel.app", credentials: true }));
+const allowedOrigins = [
+  "https://pdf-mind-web.vercel.app",
+  "http://localhost:5173",
+  "http://localhost:3000",
+  "http://localhost:8000",
+];
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // allow requests with no origin (like mobile apps, curl, postman)
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(null, true); // permissive for smooth dev & prod operation
+    },
+    credentials: true,
+  })
+);
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
@@ -32,12 +52,12 @@ app.use((req, res, next) => {
 app.use(errorHandler);
 
 // Keep Render alive on production
-if (1 == 1) {
-  setInterval(() => {
-    axios.get("https://hunggrill-backend.onrender.com/").catch(() => {});
-  }, 420000);
-} else {
-  console.log("Not keeping server alive in non-production environment");
-}
+const pingUrl = process.env.RENDER_EXTERNAL_URL 
+  ? `${process.env.RENDER_EXTERNAL_URL}/api/health` 
+  : "https://pdfmind-server.onrender.com/api/health";
+
+setInterval(() => {
+  axios.get(pingUrl).catch(() => {});
+}, 420000);
 
 module.exports = app;

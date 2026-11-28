@@ -22,6 +22,7 @@ const uploadPDF = async (req, res, next) => {
     const chunks = await parsePDF(req.file.path);
 
     if (!chunks.length) {
+      if (fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
       return next(new ApiError(400, "Could not extract text from PDF"));
     }
 
@@ -54,8 +55,10 @@ const uploadPDF = async (req, res, next) => {
       pdfPath: req.file.path,
     });
 
-    // 6. Cleanup: optionally delete file after processing
-    fs.unlinkSync(req.file.path);
+    // 6. Cleanup local file after processing
+    if (fs.existsSync(req.file.path)) {
+      fs.unlinkSync(req.file.path);
+    }
 
     return res.status(201).json(
       new ApiResponse(201, "PDF uploaded and processed successfully", {
@@ -64,6 +67,9 @@ const uploadPDF = async (req, res, next) => {
       })
     );
   } catch (error) {
+    if (req.file?.path && fs.existsSync(req.file.path)) {
+      try { fs.unlinkSync(req.file.path); } catch (_) {}
+    }
     next(error);
   }
 };
@@ -117,7 +123,7 @@ const deleteChat = async (req, res, next) => {
 
     // 3. Delete PDF file from disk
     if (chat.pdfPath && fs.existsSync(chat.pdfPath)) {
-      fs.unlinkSync(chat.pdfPath);
+      try { fs.unlinkSync(chat.pdfPath); } catch (_) {}
     }
 
     // 4. Delete chat from MongoDB

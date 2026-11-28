@@ -2,10 +2,9 @@ const Groq = require("groq-sdk");
 
 const client = new Groq({ apiKey: process.env.GROQ_API_KEY });
 
-// "llama-3.1-8b-instant"
 const chatStream = async (messages, onChunk, onDone) => {
   const stream = await client.chat.completions.create({
-    model: "llama-3.1-8b-instant",
+    model: process.env.GROQ_MODEL || "openai/gpt-oss-20b",
     messages,
     stream: true,
     temperature: 0.3,
