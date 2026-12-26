@@ -13,7 +13,6 @@ const errorHandler = (err, req, res, next) => {
     statusCode,
     message,
     errors,
-    stack: err.stack,
   });
 };
 

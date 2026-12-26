@@ -10,11 +10,14 @@ const generateToken = (id) => {
   return jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: "7d" });
 };
 
+// A JSON body can also hold objects like { "$ne": null }, which MongoDB would run as a query
+const isText = (value) => typeof value === "string" && value.trim() !== "";
+
 const register = async (req, res, next) => {
   try {
     const { name, email, password } = req.body;
 
-    if (!name || !email || !password) {
+    if (![name, email, password].every(isText)) {
       return next(new ApiError(400, "Name, email, and password are required"));
     }
 
@@ -41,7 +44,7 @@ const login = async (req, res, next) => {
   try {
     const { email, password } = req.body;
 
-    if (!email || !password) {
+    if (![email, password].every(isText)) {
       return next(new ApiError(400, "Email and password are required"));
     }
 
@@ -66,7 +69,7 @@ const login = async (req, res, next) => {
 
 const guestLogin = async (req, res, next) => {
   try {
-    const { deviceId } = req.body;
+    const deviceId = isText(req.body?.deviceId) ? req.body.deviceId : "";
     // Derive device/client identifier from deviceId or client IP
     const clientIp = (req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim();
     const clientDeviceId = deviceId || clientIp || `device_${uuidv4().slice(0, 12)}`;
